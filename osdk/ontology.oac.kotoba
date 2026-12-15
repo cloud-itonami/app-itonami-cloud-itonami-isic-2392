@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-2392
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.claybuildingmaterialsplantops.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-2392")
+  (:iri-base "https://itonami.cloud/ns/clay-building-materials-plant-ops#")
+
+  (class :clay-building-materials-plant-ops/ProductionBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:clay-building-materials-plant-ops/DomainGovernedArtifact])
+    (:primary-key :clay-building-materials-plant-ops/batchId)
+    (:required [:clay-building-materials-plant-ops/batchId :clay-building-materials-plant-ops/productType :clay-building-materials-plant-ops/weightKg :clay-building-materials-plant-ops/dimensionalDeviationMm :clay-building-materials-plant-ops/defectRatePercent :clay-building-materials-plant-ops/logTimestamp :clay-building-materials-plant-ops/operatorId :clay-building-materials-plant-ops/entryId :clay-building-materials-plant-ops/phaseId])
+    (:invariant "All actions are :effect :propose only; no direct equipment control authority.")
+    (:meaning "Autonomous LLM advisor actor that proposes plant operations actions through the Governor."))
+
+  (class :clay-building-materials-plant-ops/KilnLineEquipment
+    (:extends [:kotoba/Resource])
+    (:implements [:clay-building-materials-plant-ops/DomainGovernedArtifact])
+    (:primary-key :clay-building-materials-plant-ops/equipmentId)
+    (:required [:clay-building-materials-plant-ops/equipmentId :clay-building-materials-plant-ops/equipmentType :clay-building-materials-plant-ops/lastMaintenanceDate :clay-building-materials-plant-ops/nextScheduledMaintenance :clay-building-materials-plant-ops/operationalStatus :clay-building-materials-plant-ops/uptimeHours :clay-building-materials-plant-ops/batchId])
+    (:invariant "Governor decisions are recorded in the append-only audit ledger before any state mutation.")
+    (:meaning "Independent Governor that validates and approves or rejects proposed actions from the ClayAdvisor."))
+
+  (class :clay-building-materials-plant-ops/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:clay-building-materials-plant-ops/DomainGovernedArtifact])
+    (:primary-key :clay-building-materials-plant-ops/concernId)
+    (:required [:clay-building-materials-plant-ops/concernId :clay-building-materials-plant-ops/concernCategory :clay-building-materials-plant-ops/severityLevel :clay-building-materials-plant-ops/description :clay-building-materials-plant-ops/flaggedAt :clay-building-materials-plant-ops/resolvedAt :clay-building-materials-plant-ops/isResolved :clay-building-materials-plant-ops/equipmentId])
+    (:invariant "Entries are immutable once recorded; corrections require a new compensating entry.")
+    (:meaning "Append-only ledger of production batch data logging events for the clay building material plant."))
+
+  (class :clay-building-materials-plant-ops/ShipmentOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:clay-building-materials-plant-ops/DomainGovernedArtifact])
+    (:primary-key :clay-building-materials-plant-ops/shipmentId)
+    (:required [:clay-building-materials-plant-ops/shipmentId :clay-building-materials-plant-ops/destinationRegion :clay-building-materials-plant-ops/totalWeightKg :clay-building-materials-plant-ops/estimatedDeliveryDate :clay-building-materials-plant-ops/status :clay-building-materials-plant-ops/coordinatedAt :clay-building-materials-plant-ops/batchId])
+    (:invariant "Concerns with severityLevel 'critical' must be escalated before any new batch is logged.")
+    (:meaning "Registry tracking flagged safety concerns across worker-safety, materials-safety, and resource-efficiency categories."))
+
+  (class :clay-building-materials-plant-ops/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:clay-building-materials-plant-ops/DomainGovernedArtifact])
+    (:primary-key :clay-building-materials-plant-ops/entryId)
+    (:required [:clay-building-materials-plant-ops/entryId :clay-building-materials-plant-ops/actionType :clay-building-materials-plant-ops/proposedBy :clay-building-materials-plant-ops/governorDecision :clay-building-materials-plant-ops/recordedAt :clay-building-materials-plant-ops/effectClass])
+    (:invariant "A shipment cannot include batches from phases that have not completed kiln-firing.")
+    (:meaning "Coordination layer for outbound clay building material shipments linking production batches to delivery orders."))
+
+  (class :clay-building-materials-plant-ops/ClayProductionPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:clay-building-materials-plant-ops/DomainGovernedArtifact])
+    (:primary-key :clay-building-materials-plant-ops/phaseId)
+    (:required [:clay-building-materials-plant-ops/phaseId :clay-building-materials-plant-ops/phaseName :clay-building-materials-plant-ops/sequenceOrder :clay-building-materials-plant-ops/isActive :clay-building-materials-plant-ops/startedAt :clay-building-materials-plant-ops/completedAt])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A discrete phase in the clay building material production line (clay winning/pugging, extrusion or press molding, drying, kiln-firing)."))
+
+  (relation :clay-building-materials-plant-ops/batchProducedOnEquipment
+    (:from :clay-building-materials-plant-ops/ProductionBatch)
+    (:to :clay-building-materials-plant-ops/KilnLineEquipment)
+    (:foreign-key :clay-building-materials-plant-ops/batchId))
+
+  (relation :clay-building-materials-plant-ops/equipmentHasSafetyConcern
+    (:from :clay-building-materials-plant-ops/KilnLineEquipment)
+    (:to :clay-building-materials-plant-ops/SafetyConcern)
+    (:foreign-key :clay-building-materials-plant-ops/equipmentId))
+
+  (relation :clay-building-materials-plant-ops/batchIncludedInShipment
+    (:from :clay-building-materials-plant-ops/ProductionBatch)
+    (:to :clay-building-materials-plant-ops/ShipmentOrder)
+    (:foreign-key :clay-building-materials-plant-ops/batchId))
+
+  (relation :clay-building-materials-plant-ops/actionRecordedInLedger
+    (:from :clay-building-materials-plant-ops/AuditLedgerEntry)
+    (:to :clay-building-materials-plant-ops/ProductionBatch)
+    (:foreign-key :clay-building-materials-plant-ops/entryId))
+
+  (relation :clay-building-materials-plant-ops/phaseBelongsToBatch
+    (:from :clay-building-materials-plant-ops/ClayProductionPhase)
+    (:to :clay-building-materials-plant-ops/ProductionBatch)
+    (:foreign-key :clay-building-materials-plant-ops/phaseId))
+
+  (action :clay-building-materials-plant-ops/log-production-batch
+    (:target :clay-building-materials-plant-ops/ProductionBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Log a new production batch with product type, weight, dimensional deviation, and defect rate data."))
+
+  (action :clay-building-materials-plant-ops/schedule-maintenance
+    (:target :clay-building-materials-plant-ops/KilnLineEquipment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Schedule a maintenance event for kiln line equipment and update the next scheduled maintenance date."))
+
+  (action :clay-building-materials-plant-ops/flag-safety-concern
+    (:target :clay-building-materials-plant-ops/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Flag a new safety concern with category, severity, and description for plant operations review."))
+
+  (action :clay-building-materials-plant-ops/coordinate-shipment
+    (:target :clay-building-materials-plant-ops/ShipmentOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Coordinate an outbound shipment of clay building materials with destination, weight, and delivery estimates."))
+
+  (action :clay-building-materials-plant-ops/record-audit-entry
+    (:target :clay-building-materials-plant-ops/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Append a new entry to the append-only audit ledger recording an actor-proposed action and governor decision."))
+
+  (action :clay-building-materials-plant-ops/activate-production-phase
+    (:target :clay-building-materials-plant-ops/ClayProductionPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark a production phase as active and record its start timestamp in the clay building material production line."))
+
+)
